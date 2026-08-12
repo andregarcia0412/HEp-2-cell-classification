@@ -1,5 +1,5 @@
 [project]
-name = "lupus-classification"
+name = "HEp-2-cell-classification"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
