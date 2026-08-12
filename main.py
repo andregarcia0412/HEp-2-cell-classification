@@ -39,7 +39,9 @@ test_loader = DataLoader(test_dataset, batch_size=32, shuffle=False)
 
 model = create_model(num_classes=len(class_names)).to(device)
 loss_fn = nn.CrossEntropyLoss()
-optimizer = torch.optim.Adam(params=model.classifier.parameters(), lr=0.001)
+optimizer = torch.optim.SGD(
+    params=model.classifier.parameters(), lr=0.01, momentum=0.9, nesterov=True
+)
 epochs = 100
 
 try:
