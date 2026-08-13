@@ -1,3 +1,4 @@
+import numpy as np
 import torch
 
 
@@ -6,53 +7,55 @@ def train_step(
     data_loader: torch.utils.data.DataLoader,
     loss_fn: torch.nn.Module,
     optimizer: torch.optim.Optimizer,
-    accuracy_fn,
     device: torch.device,
+    scaler=None,
 ):
-    train_loss, train_acc = 0, 0
+    total_loss, correct, total = 0.0, 0, 0
 
     model.train()
-    for batch, (X, y) in enumerate(data_loader):
+    for X, y in data_loader:
         X, y = X.to(device), y.to(device)
 
-        y_pred = model(X)
-
-        loss = loss_fn(y_pred, y)
-        train_loss += loss.item()
-        train_acc += accuracy_fn(y, y_pred.argmax(dim=1))
+        with torch.autocast(device.type, enabled=scaler is not None):
+            y_pred = model(X)
+            loss = loss_fn(y_pred, y)
 
         optimizer.zero_grad()
 
-        loss.backward()
+        if scaler is not None:
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+        else:
+            loss.backward()
+            optimizer.step()
 
-        optimizer.step()
+        total_loss += loss.item() * y.size(0)
+        correct += (y_pred.argmax(dim=1) == y).sum().item()
+        total += y.size(0)
 
-    train_loss /= len(data_loader)
-    train_acc /= len(data_loader)
-    print(f"Train loss: {train_loss:.5f} | Train acc: {train_acc:.2f}%")
+    return total_loss / total, 100 * correct / total
 
 
 def test_step(
     model: torch.nn.Module,
     data_loader: torch.utils.data.DataLoader,
     loss_fn: torch.nn.Module,
-    accuracy_fn,
     device: torch.device,
 ):
-    test_loss, test_acc = 0, 0
+    total_loss, total = 0.0, 0
+    y_true, y_pred = [], []
 
     model.eval()
     with torch.inference_mode():
         for X, y in data_loader:
             X, y = X.to(device), y.to(device)
 
-            test_pred = model(X)
+            logits = model(X)
 
-            test_loss += loss_fn(test_pred, y).item()
-            test_acc += accuracy_fn(y, test_pred.argmax(dim=1))
+            total_loss += loss_fn(logits, y).item() * y.size(0)
+            total += y.size(0)
+            y_true.append(y.cpu().numpy())
+            y_pred.append(logits.argmax(dim=1).cpu().numpy())
 
-        test_loss /= len(data_loader)
-        test_acc /= len(data_loader)
-
-        print(f"Test loss: {test_loss:.5f} | Test acc: {test_acc:.2f}%")
-        return test_loss, test_acc
+    return total_loss / total, np.concatenate(y_true), np.concatenate(y_pred)
