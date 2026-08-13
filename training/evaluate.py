@@ -1,45 +1,23 @@
 import matplotlib.pyplot as plt
-import torch
-from sklearn.metrics import ConfusionMatrixDisplay, classification_report
+from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    accuracy_score,
+    balanced_accuracy_score,
+    classification_report,
+    f1_score,
+)
 
 
-def accuracy_fn(y_true, y_pred):
-    correct = torch.eq(y_true, y_pred).sum().item()
-    acc = (correct / len(y_pred)) * 100
-    return acc
+def metrics(y_true, y_pred):
+    return {
+        "acc": float(100 * accuracy_score(y_true, y_pred)),
+        "macro_f1": float(100 * f1_score(y_true, y_pred, average="macro")),
+        "mca": float(100 * balanced_accuracy_score(y_true, y_pred)),
+    }
 
 
-def predict_all(
-    model: torch.nn.Module,
-    data_loader: torch.utils.data.DataLoader,
-    device: torch.device,
-):
-    y_true, y_pred = [], []
-
-    model.eval()
-    with torch.inference_mode():
-        for X, y in data_loader:
-            X = X.to(device)
-
-            pred = model(X).argmax(dim=1)
-
-            y_true.append(y)
-            y_pred.append(pred.cpu())
-
-    return torch.cat(y_true).numpy(), torch.cat(y_pred).numpy()
-
-
-def plot_confusion_matrix(
-    model: torch.nn.Module,
-    data_loader: torch.utils.data.DataLoader,
-    class_names,
-    device: torch.device,
-    normalize=None,
-    save_path=None,
-):
-    y_true, y_pred = predict_all(model, data_loader, device)
-
-    print(classification_report(y_true, y_pred, target_names=class_names))
+def plot_confusion_matrix(y_true, y_pred, class_names, normalize=None, save_path=None):
+    print(classification_report(y_true, y_pred, target_names=class_names, digits=3))
 
     display = ConfusionMatrixDisplay.from_predictions(
         y_true,
@@ -61,3 +39,29 @@ def plot_confusion_matrix(
         plt.show()
 
     return display
+
+
+def plot_history(history, save_path=None):
+    epochs = [h["epoch"] for h in history]
+    figure, (loss_ax, score_ax) = plt.subplots(1, 2, figsize=(11, 4))
+
+    loss_ax.plot(epochs, [h["train_loss"] for h in history], label="train")
+    loss_ax.plot(epochs, [h["val_loss"] for h in history], label="val")
+    loss_ax.set(xlabel="epoch", ylabel="loss", title="Loss")
+    loss_ax.legend()
+
+    score_ax.plot(epochs, [h["train_acc"] for h in history], label="train acc")
+    score_ax.plot(epochs, [h["val_acc"] for h in history], label="val acc")
+    score_ax.plot(epochs, [h["val_macro_f1"] for h in history], label="val macro-F1")
+    score_ax.set(xlabel="epoch", ylabel="%", title="Accuracy / macro-F1")
+    score_ax.legend()
+
+    figure.tight_layout()
+
+    if save_path:
+        figure.savefig(save_path, dpi=150)
+        print(f"History saved to: {save_path}")
+    else:
+        plt.show()
+
+    return figure
