@@ -1,0 +1,11 @@
+{
+  "split_mode": "block",
+  "seed": 42,
+  "best_epoch": null,
+  "test": {
+    "acc": 94.36550710436062,
+    "macro_f1": 94.14845810164644,
+    "mca": 94.20737578870016
+  },
+  "history": []
+}
