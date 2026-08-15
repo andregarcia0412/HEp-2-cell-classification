@@ -1,7 +1,7 @@
 import numpy as np
 from sklearn.model_selection import train_test_split
 
-BLOCKS_PER_CLASS = 14
+BLOCKS_PER_CLASS = 20
 
 
 def block_split(paths, labels, val_size=0.15, test_size=0.15, seed=42):
