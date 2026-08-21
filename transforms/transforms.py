@@ -45,6 +45,12 @@ class RandomDihedral(v2.Transform):
         return functional.horizontal_flip(out) if params["flip"] else out
 
 
+def denormalize(x):
+    mean = torch.tensor(IMAGENET_MEAN).view(-1, 1, 1)
+    std = torch.tensor(IMAGENET_STD).view(-1, 1, 1)
+    return (x.cpu() * std + mean).clamp(0, 1)
+
+
 def train_transform(size=SIZE, jitter=True, rotation="full"):
     t = [
         v2.ToImage(),
